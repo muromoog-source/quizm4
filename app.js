@@ -73,6 +73,11 @@
     };
   })();
 
+  for (const k of Object.keys(Sound)) {
+    const d = Object.getOwnPropertyDescriptor(Sound, k);
+    if (d && typeof d.value === 'function') { const f = d.value; Sound[k] = function (...a) { try { return f.apply(Sound, a); } catch (e) { /* дуу алдаа гаргасан ч тоглоом үргэлжилнэ */ } }; }
+  }
+
   // ───── Тохиргоо, туслахууд ─────
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => document.querySelectorAll(s);
@@ -289,18 +294,36 @@
     try {
       await document.fonts.load('800 28px Nunito').catch(() => {});
       const s = await rpc('start_game', {});
-      state = { id: s.sessionId, active: false, locked: false, raf: null, correct: 0, level: 1, endReason: null };
-      $('#score').textContent = '0';
-      $('#lvl-num').textContent = '1';
-      $('#streak').hidden = true;
+      state = { id: s.sessionId, active: false, locked: false, raf: null, correct: 0, level: 1, score: 0, endReason: null };
+      resetGameUI();
       show('game');
       Sound.start();
       Sound.startMusic();
-      nextQuestion();
+      if (s.first) showQuestion(s.first); else nextQuestion();
     } catch (e) {
       $('#start-error').textContent = e.message;
       toast(e.message, true);
     } finally { starting = false; }
+  }
+
+  // Өмнөх тоглолтын асуулт, өнгө, оноог бүрэн арилгана
+  function resetGameUI() {
+    $('#score').textContent = '0';
+    $('#lvl-num').textContent = '1';
+    $('#streak').hidden = true;
+    $('#speed-tag').textContent = '';
+    $('#q-index').textContent = '1';
+    $('#cat-name').textContent = '…';
+    $('#cat-icon').textContent = '⏳';
+    $('#q-card').classList.remove('shake');
+    $('#levelup').hidden = true;
+    $('#cover').hidden = true;
+    $('#float-points').className = 'float-points';
+    $('#timebar-fill').style.transform = 'scaleX(1)';
+    $('.timebar').classList.remove('warn', 'danger');
+    const clear = (c) => { const x = c.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, c.width, c.height); };
+    clear($('#q-canvas'));
+    $$('.opt').forEach((b) => { b.className = 'opt'; b.disabled = true; b.style.transform = ''; clear(b.querySelector('canvas')); });
   }
 
   function paintQuestion() {
@@ -358,10 +381,11 @@
 
   // Хамгаалалт: тоглолт 12 секундээс удаан хөдөлгөөнгүй гацвал автоматаар сэргээнэ
   setInterval(() => {
-    if (!state || state.active || recovering || document.hidden) return;
+    if (!state || state.active || state.inFlight || recovering || document.hidden) return;
     if (!$('#game').classList.contains('active')) return;
-    if (state.idleSince && Date.now() - state.idleSince > 12000) { state.idleSince = Date.now(); recover(); }
-  }, 3000);
+    if (state.gameOver && state.idleSince && Date.now() - state.idleSince > 4500) { finish(); return; }
+    if (state.idleSince && Date.now() - state.idleSince > 9000) { state.idleSince = Date.now(); recover(); }
+  }, 1500);
 
   function showQuestion(q) {
     if (!state) return;
@@ -404,7 +428,7 @@
       state.lastSec = sec;
       bar.classList.toggle('warn', frac < 0.5 && frac >= 0.25);
       bar.classList.toggle('danger', frac < 0.25);
-      if (left <= 0) return answer(-1);
+      if (left <= 0) { state.idleSince = Date.now(); return answer(-1); }
       state.raf = requestAnimationFrame(loop);
     };
     loop();
@@ -436,8 +460,9 @@
     state.idleSince = Date.now();
     cancelAnimationFrame(state.raf);
     $$('.opt').forEach((b) => (b.disabled = true));
-    if (choice >= 0) $$('.opt')[choice].style.transform = 'scale(.97)';
+    if (choice >= 0) $$('.opt')[choice].classList.add('pending');
     let r;
+    state.inFlight = true;
     try {
       try { r = await rpcOnce('submit_answer', { p_session: state.id, p_choice: choice }); }
       catch (e1) {
@@ -447,8 +472,8 @@
       }
       if (!state) return;
     }
-    catch (e) { if (choice >= 0) $$('.opt')[choice].style.transform = ''; setTimeout(() => recover(e.network ? 'Холболт тасарлаа, сэргээж байна…' : e.message), 600); return; }
-    finally { if (choice >= 0 && $$('.opt')[choice]) $$('.opt')[choice].style.transform = ''; }
+    catch (e) { setTimeout(() => recover(e.network ? 'Холболт тасарлаа, сэргээж байна…' : e.message), 600); return; }
+    finally { $$('.opt').forEach((b) => b.classList.remove('pending')); if (state) { state.inFlight = false; state.idleSince = Date.now(); } }
     if (state) state.score = r.score;
     if (r.next && !r.next.done) {
       // Дараагийн асуулт хариутай хамт ирсэн — урьдчилан тайлна
@@ -464,6 +489,13 @@
 
     if (r.correct) {
       state.correct++;
+      const sid = state.id;
+      if (r.last) setTimeout(() => { if (state && state.id === sid) finish(); }, 1300);
+      else {
+        // Сервер асуултын цагийг яг 1с (түвшин ахихад 1.8с)-ийн дараанаас тоолдог — бид ч яг тэр үед харуулна
+        const wait = Math.max(0, clickAt + (r.levelUp ? 1800 : 1000) - performance.now());
+        setTimeout(() => { if (state && state.id === sid) (r.next ? showQuestion(r.next) : nextQuestion()); }, wait);
+      }
       floatText('+' + fmt(r.points), '#4ade80');
       $('#speed-tag').textContent = r.elapsed < 3000 ? '⚡ Аянга шиг!' : r.elapsed < 6000 ? '🚀 Хурдан!' : '';
       Sound.correct();
@@ -472,20 +504,18 @@
         state.level = r.level;
         setTimeout(() => levelUp(r.level), 350);
       }
-      if (r.last) setTimeout(finish, 1300);
-      else {
-        // Сервер асуултын цагийг яг 1с (түвшин ахихад 1.8с)-ийн дараанаас тоолдог — бид ч яг тэр үед харуулна
-        const wait = Math.max(0, clickAt + (r.levelUp ? 1800 : 1000) - performance.now());
-        setTimeout(() => (r.next ? showQuestion(r.next) : nextQuestion()), wait);
-      }
     } else {
-      floatText(r.reason === 'timeout' ? '⏱ Хугацаа дууслаа' : '✗ Буруу', '#f87171');
       state.endReason = r.reason === 'timeout' ? 'Хугацаа дууссан' : 'Буруу хариулсан';
-      $('#q-card').classList.add('shake');
+      state.gameOver = true;
+      const sid = state.id;
+      setTimeout(() => { if (state && state.id === sid) finish(); }, 2000);
+      try {
+        floatText(r.reason === 'timeout' ? '⏱ Хугацаа дууслаа' : '✗ Буруу', '#f87171');
+        $('#q-card').classList.add('shake');
+      } catch {}
       Sound.wrong();
       Sound.stopMusic();
       vibrate([80, 60, 160]);
-      setTimeout(finish, 2300);
     }
   }
 
@@ -558,6 +588,15 @@
             note: 'Сервертэй холбогдож чадсангүй — интернэтээ шалгаад дахин тоглоорой.' };
     }
     result = { id, ...r };
+    try { renderResult(r, reason); } catch (e) { console.error(e); }
+    show('result');
+    try {
+      if (r.eligible && r.projectedRank <= 3) { confetti(); Sound.fanfare(); }
+      else Sound.gameOver();
+    } catch {}
+  }
+
+  function renderResult(r, reason) {
 
     $('#res-reason').textContent = reason ? `${reason} · ${r.reached}-р асуулт` : '';
     animateNum($('#res-score'), r.score);
@@ -577,7 +616,6 @@
     const form = $('#save-form');
     form.hidden = !r.eligible;
     if (r.eligible) {
-      $('#proj-rank').textContent = r.projectedRank;
       $('#save-head').innerHTML = r.projectedRank <= 100
         ? `🎯 Та ойролцоогоор <b>${r.projectedRank}</b>-р байрт орно!`
         : `💪 Таны оноо ойролцоогоор <b>${r.projectedRank}</b>-р байр`;
@@ -585,9 +623,6 @@
       $('#class').value = store.get('soril-class');
       $('#save-btn').disabled = false;
     }
-    show('result');
-    if (r.eligible && r.projectedRank <= 3) { confetti(); Sound.fanfare(); }
-    else Sound.gameOver();
   }
 
   $('#name').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#class').focus(); } });

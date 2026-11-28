@@ -15,7 +15,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800;900&family=Unbounded:wght@600;800&display=swap&subset=cyrillic" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="style.css?v=6" />
 </head>
 <body>
   <div class="bg" aria-hidden="true"><span class="blob b1"></span><span class="blob b2"></span><span class="blob b3"></span><div class="grid"></div></div>
@@ -78,8 +78,8 @@
       <div class="page">
         <div class="page-head"><h1>📖 Дүрэм</h1></div>
         <div class="rule-list">
-          <div class="rule"><i class="shine">⏱</i><div><b>Хурдан хариул</b><p>Асуулт бүрт 15 секунд. Хурдан хариулах тусам оноо их (100–1000).</p></div></div>
-          <div class="rule"><i class="shine">📈</i><div><b>Дээшээ яв</b><p>5 зөв хариулт тутамд түвшин ахина. Түвшин бүр оноог +10% нэмж, хугацааг 0.5 сек богиносгоно.</p></div></div>
+          <div class="rule"><i class="shine">⏱</i><div><b>Хурдан хариул</b><p>Асуулт бүрт 30 секунд. Хурдан хариулах тусам оноо их (100–1000).</p></div></div>
+          <div class="rule"><i class="shine">📈</i><div><b>Дээшээ яв</b><p>5 зөв хариулт тутамд түвшин ахина. Түвшин бүр оноог +10% нэмж, хугацааг 1 сек богиносгоно (хамгийн багадаа 15 сек).</p></div></div>
           <div class="rule"><i class="shine">🔥</i><div><b>Дараалал</b><p>Дараалан зөв хариулбал оноо ×1.5 хүртэл өснө.</p></div></div>
           <div class="rule"><i class="shine">💥</i><div><b>Нэг алдаа = төгсгөл</b><p>Буруу хариулах, хугацаа дуусах үед тоглоом дуусна. Дараа нь нэр, ангиа бичээд ранкд орно.</p></div></div>
           <div class="rule"><i class="shine">🔀</i><div><b>Давтагдахгүй</b><p>Асуултууд тоглолт бүрт санамсаргүй холилдоно. Нэг тоглолтод нэг асуулт дахин гарахгүй.</p></div></div>
@@ -97,7 +97,7 @@
           <div class="g-score"><span>Оноо</span><b id="score">0</b></div>
         </header>
 
-        <div class="timebar"><div id="timebar-fill"></div><span id="timer-num">15</span></div>
+        <div class="timebar"><div id="timebar-fill"></div><span id="timer-num">30</span></div>
 
         <div class="g-meta">
           <span id="cat-pill" class="cat-pill"><i id="cat-icon" class="shine">📘</i><span id="cat-name">Хичээл</span></span>
@@ -118,7 +118,7 @@
         </div>
         <div id="float-points" class="float-points"></div>
       </div>
-      <div id="levelup" class="levelup" hidden><div><small>ТҮВШИН АХИЛАА</small><b id="levelup-num">2</b><span>Оноо +10% · Хугацаа −0.5с</span></div></div>
+      <div id="levelup" class="levelup" hidden><div><small>ТҮВШИН АХИЛАА</small><b id="levelup-num">2</b><span>Оноо +10% · Хугацаа −1с</span></div></div>
       <div id="cover" class="cover" hidden><div><b>Тоглолт нуугдлаа</b><p>Буцаж ирээрэй.</p></div></div>
     </section>
 
@@ -171,7 +171,7 @@
 
   <button id="sound-btn" class="sound-btn" aria-label="Дуу">🔊</button>
   <div id="toast" class="toast" role="status"></div>
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=6"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>

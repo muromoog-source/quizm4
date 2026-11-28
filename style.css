@@ -384,3 +384,8 @@ body.in-game .blob { animation-play-state: paused; }
   .logo-ring { width: 58px; height: 58px; }
   .title { font-size: 24px; }
 }
+
+/* v6: дарсан хариулт серверийн хариу хүлээх зуур тодорно */
+.opt.pending { background: color-mix(in srgb, var(--oc) 26%, transparent); border-color: var(--oc); transform: scale(.98); animation: pend .6s ease-in-out infinite alternate; }
+.opt.pending .key { background: var(--oc); color: #1a1033; }
+@keyframes pend { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--oc) 50%, transparent); } to { box-shadow: 0 0 0 6px transparent; } }
