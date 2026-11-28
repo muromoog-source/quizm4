@@ -101,17 +101,31 @@
   };
   const catStyle = (c) => CAT_STYLE[c] || ['📘', '#7c5cff'];
 
-  async function rpc(fn, args = {}) {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  // Давтан дуудахад аюулгүй функцууд (төлөв өөрчлөхгүй) — сүлжээ тасарвал автоматаар дахин оролдоно
+  const SAFE_RETRY = { game_meta: 2, get_leaderboard: 2, game_result: 3 };
+  async function rpcOnce(fn, args) {
     if (!configured) throw new Error('config.js дотор Supabase-ийн URL болон түлхүүрээ оруулна уу.');
     const headers = { 'Content-Type': 'application/json', apikey: CFG.SUPABASE_KEY };
     if (!CFG.SUPABASE_KEY.startsWith('sb_')) headers.Authorization = 'Bearer ' + CFG.SUPABASE_KEY;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 10000); // хариу 10 секундэд ирэхгүй бол таслана (унжихгүй)
     let res;
     try {
-      res = await fetch(CFG.SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(args) });
-    } catch { throw new Error('Интернэт холболтоо шалгана уу.'); }
+      res = await fetch(CFG.SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, { method: 'POST', headers, body: JSON.stringify(args), signal: ctrl.signal });
+    } catch {
+      throw Object.assign(new Error('Интернэт холболтоо шалгана уу.'), { network: true });
+    } finally { clearTimeout(timer); }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error((data && data.message) || 'Алдаа гарлаа');
     return data;
+  }
+  async function rpc(fn, args = {}) {
+    const tries = SAFE_RETRY[fn] || 0;
+    for (let i = 0; ; i++) {
+      try { return await rpcOnce(fn, args); }
+      catch (e) { if (!e.network || i >= tries) throw e; await sleep(700 * (i + 1)); }
+    }
   }
   function decode(b64, keyB64) {
     const key = Uint8Array.from(atob(keyB64), (c) => c.charCodeAt(0));
@@ -212,10 +226,16 @@
       const meta = await rpc('game_meta');
       $('#stat-total').textContent = meta.total;
       $('#stat-cats').textContent = meta.categories.length;
-      $('#cat-tags').innerHTML = meta.categories.map((c) => {
+      $('#cats-count').textContent = `${meta.categories.length} төрөл · ${meta.total} асуулт`;
+      const chip = (c, i) => {
         const [ic, col] = catStyle(c.name);
-        return `<span class="cat-tag" style="--c:${col}">${ic} ${esc(c.name)}</span>`;
-      }).join('');
+        return `<span class="cat-chip" style="--c:${col}"><i class="ic shine" style="--c:${col};--d:${(i * 0.37) % 3}s">${ic}</i><span><b>${esc(c.name)}</b><small>${c.count} асуулт</small></span></span>`;
+      };
+      const cats = meta.categories;
+      const half = Math.ceil(cats.length / 2);
+      const row = (list, off) => { const h = list.map((c, i) => chip(c, i + off)).join(''); return h + h; }; // давхарласнаар тасралтгүй гүйнэ
+      $('#cat-row1').innerHTML = row(cats.slice(0, half), 0);
+      $('#cat-row2').innerHTML = row(cats.slice(half), half);
     } catch (e) { toast(e.message, true); }
   }
   async function loadLeaderboard() {
@@ -226,10 +246,10 @@
   const isMe = (e) => e.name.toLowerCase() === store.get('soril-name').toLowerCase() && (e.class || '').toLowerCase() === store.get('soril-class').toLowerCase();
   const clsBadge = (c) => (c ? `<span class="cls-badge">${esc(c)}</span>` : '');
   function renderHomeTop3() {
-    const medals = ['🥇', '🥈', '🥉'];
-    $('#home-top3').innerHTML = board.length
-      ? board.slice(0, 3).map((e, i) => `<div class="top3-row"><span class="m">${medals[i]}</span><span class="nm">${esc(e.name)}${clsBadge(e.class)}</span><span class="sc">${fmt(e.score)}</span></div>`).join('')
-      : '<p class="muted small" style="margin:0">Анхны аварга нь та болоорой!</p>';
+    const e = board[0];
+    $('#leader-txt').innerHTML = e
+      ? `🥇 ${esc(e.name)}${e.class ? ' · ' + esc(e.class) : ''} — <b>${fmt(e.score)}</b>`
+      : 'Анхны аварга нь та болоорой!';
   }
   function renderBoard() {
     const classes = [...new Set(board.map((e) => e.class).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'mn', { numeric: true }));
@@ -292,11 +312,61 @@
   async function nextQuestion() {
     if (!state) return;
     let q;
-    try { q = await rpc('next_question', { p_session: state.id }); }
-    catch (e) { toast(e.message, true); return; }
+    for (let i = 0; i < 3; i++) {
+      try { q = await rpc('next_question', { p_session: state.id }); break; }
+      catch (e) {
+        if (!state) return;
+        if (!e.network || i === 2) return recover(e.message);
+        await sleep(800 * (i + 1));
+      }
+    }
+    showQuestion(q);
+  }
+
+  // Ямар нэг алдаанаас болж тоглолт "унжвал" серверээс бодит төлөвийг шалгаад зөв газар нь шилжүүлнэ
+  let recovering = false;
+  async function recover(msg) {
+    if (!state || recovering) return;
+    recovering = true;
+    const id = state.id;
+    if (msg) toast(msg, true);
+    try {
+      for (let i = 0; i < 4 && state && state.id === id; i++) {
+        try {
+          await rpcOnce('game_result', { p_session: id }); // дууссан бол → үр дүн
+          recovering = false;
+          return finish();
+        } catch (e) {
+          if (!e.network && /дуусаагүй/.test(e.message)) {
+            // Тоглолт үргэлжилж байна → дараагийн асуулт (хариулаагүй асуулт байвал хугацаа нь дуусахыг хүлээнэ)
+            try {
+              const q = await rpcOnce('next_question', { p_session: id });
+              recovering = false;
+              return showQuestion(q);
+            } catch (e2) {
+              if (/хариулна уу/.test(e2.message)) await sleep(Math.max(2000, (state && state.limit) || 15000));
+              else await sleep(1500);
+            }
+          } else if (!e.network) {
+            break; // тоглолт олдсонгүй
+          } else await sleep(1500);
+        }
+      }
+    } finally { recovering = false; }
+    if (state && state.id === id) finish(true);
+  }
+
+  // Хамгаалалт: тоглолт 12 секундээс удаан хөдөлгөөнгүй гацвал автоматаар сэргээнэ
+  setInterval(() => {
+    if (!state || state.active || recovering || document.hidden) return;
+    if (!$('#game').classList.contains('active')) return;
+    if (state.idleSince && Date.now() - state.idleSince > 12000) { state.idleSince = Date.now(); recover(); }
+  }, 3000);
+
+  function showQuestion(q) {
     if (!state) return;
-    if (q.done) return finish();
-    state.q = { ...q, text: decode(q.t, q.k), opts: q.o.map((o) => decode(o, q.k)) };
+    if (!q || q.done) return finish();
+    state.q = { ...q, text: q.text || decode(q.t, q.k), opts: q.opts || q.o.map((o) => decode(o, q.k)) };
     state.limit = q.timeLimit;
     state.locked = false;
     state.blurred = false;
@@ -315,6 +385,8 @@
     state.start = performance.now();
     state.lastSec = null;
     state.active = true;
+    state.idleSince = 0;
+    $('#cover').hidden = true;
     tick();
   }
 
@@ -360,13 +432,29 @@
     if (!state || !state.active || state.locked) return;
     state.locked = true;
     state.active = false;
+    const clickAt = performance.now();
+    state.idleSince = Date.now();
     cancelAnimationFrame(state.raf);
     $$('.opt').forEach((b) => (b.disabled = true));
     if (choice >= 0) $$('.opt')[choice].style.transform = 'scale(.97)';
     let r;
-    try { r = await rpc('submit_answer', { p_session: state.id, p_choice: choice }); }
-    catch (e) { toast(e.message, true); setTimeout(finish, 1200); return; }
-    finally { if (choice >= 0) $$('.opt')[choice].style.transform = ''; }
+    try {
+      try { r = await rpcOnce('submit_answer', { p_session: state.id, p_choice: choice }); }
+      catch (e1) {
+        if (!e1.network || !state) throw e1;
+        await sleep(500); // сүлжээ тасарсан → хариултыг нэг удаа дахин илгээнэ
+        r = await rpcOnce('submit_answer', { p_session: state.id, p_choice: choice });
+      }
+      if (!state) return;
+    }
+    catch (e) { if (choice >= 0) $$('.opt')[choice].style.transform = ''; setTimeout(() => recover(e.network ? 'Холболт тасарлаа, сэргээж байна…' : e.message), 600); return; }
+    finally { if (choice >= 0 && $$('.opt')[choice]) $$('.opt')[choice].style.transform = ''; }
+    if (state) state.score = r.score;
+    if (r.next && !r.next.done) {
+      // Дараагийн асуулт хариутай хамт ирсэн — урьдчилан тайлна
+      r.next.text = decode(r.next.t, r.next.k);
+      r.next.opts = r.next.o.map((o) => decode(o, r.next.k));
+    }
     if (!state) return;
     reveal(choice, r.correctIndex, r.correct);
     $('#score').textContent = fmt(r.score);
@@ -385,7 +473,11 @@
         setTimeout(() => levelUp(r.level), 350);
       }
       if (r.last) setTimeout(finish, 1300);
-      else setTimeout(nextQuestion, r.levelUp ? 1900 : 1000);
+      else {
+        // Сервер асуултын цагийг яг 1с (түвшин ахихад 1.8с)-ийн дараанаас тоолдог — бид ч яг тэр үед харуулна
+        const wait = Math.max(0, clickAt + (r.levelUp ? 1800 : 1000) - performance.now());
+        setTimeout(() => (r.next ? showQuestion(r.next) : nextQuestion()), wait);
+      }
     } else {
       floatText(r.reason === 'timeout' ? '⏱ Хугацаа дууслаа' : '✗ Буруу', '#f87171');
       state.endReason = r.reason === 'timeout' ? 'Хугацаа дууссан' : 'Буруу хариулсан';
@@ -418,6 +510,7 @@
     state.blurred = true;
     state.active = false;
     state.locked = true;
+    state.idleSince = Date.now();
     cancelAnimationFrame(state.raf);
     Sound.stopMusic();
     try {
@@ -425,33 +518,45 @@
       if (r.forfeited && state) {
         reveal(-1, r.correctIndex, false);
         state.endReason = 'Өөр цонх руу шилжсэн';
-        state.endOnReturn = true;
+        // Хариу ирэхээс өмнө буцаж ирсэн байж болно → тэр тохиолдолд шууд дуусгана
+        if (!document.hidden && document.hasFocus()) { state.endOnReturn = true; onReturn(); }
+        else state.endOnReturn = true;
+      } else if (state && !document.hidden) {
+        $('#cover').hidden = true;
       }
-    } catch {}
+    } catch { if (state) recover(); }
   }
   function onReturn() {
     $('#cover').hidden = true;
-    if (state && state.endOnReturn) {
+    if (state && state.endOnReturn && !state.ending) {
       state.endOnReturn = false;
+      state.ending = true;
       toast('Цонхноос гарсан тул тоглоом дууслаа.', true);
       Sound.wrong();
       setTimeout(finish, 1600);
     }
   }
   document.addEventListener('visibilitychange', () => (document.hidden ? onLeave() : onReturn()));
+  $('#cover').addEventListener('click', onReturn);
   window.addEventListener('blur', onLeave);
   window.addEventListener('focus', onReturn);
 
   // ───── Тоглоом дууслаа ─────
   let result = null;
-  async function finish() {
+  async function finish(offline) {
     if (!state) return;
-    const id = state.id, reason = state.endReason;
+    const id = state.id, reason = state.endReason, local = state;
     state = null;
     Sound.stopMusic();
-    let r;
-    try { r = await rpc('game_result', { p_session: id }); }
-    catch (e) { toast(e.message, true); show('home'); return; }
+    $('#cover').hidden = true;
+    let r = null;
+    if (!offline) { try { r = await rpc('game_result', { p_session: id }); } catch {} }
+    if (!r) {
+      // Сервертэй холбогдож чадаагүй ч үр дүнгийн дэлгэц рүү заавал шилжинэ (гацахгүй)
+      r = { score: local.score || 0, correct: local.correct || 0, reached: (local.q && local.q.index) || 0, avgMs: 0,
+            bestStreak: 0, level: local.level || 1, eligible: false,
+            note: 'Сервертэй холбогдож чадсангүй — интернэтээ шалгаад дахин тоглоорой.' };
+    }
     result = { id, ...r };
 
     $('#res-reason').textContent = reason ? `${reason} · ${r.reached}-р асуулт` : '';

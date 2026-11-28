@@ -25,58 +25,50 @@
     <section id="home" class="screen active" data-nav="home">
       <div class="home-inner">
         <div class="brand">
-          <div class="logo-ring"><img id="logo-img" class="logo-img" src="logo.webp" alt="Сургуулийн лого" /><span class="logo-fallback" hidden>?</span></div>
-          <p id="school-name" class="school-name" hidden></p>
-          <h1 class="title">Мэдлэгийн <span class="grad">Сорил</span></h1>
-          <p class="tagline">Алдахгүй л бол <b>дээшээ</b>. Хэр хол явах вэ?</p>
+          <div class="logo-ring shine"><img id="logo-img" class="logo-img" src="logo.webp" alt="Сургуулийн лого" /><span class="logo-fallback" hidden>?</span></div>
+          <div class="brand-txt">
+            <p id="school-name" class="school-name" hidden></p>
+            <h1 class="title">Мэдлэгийн <span class="grad">Сорил</span></h1>
+            <span class="season shine">✦ УЛИРАЛ 1 ✦</span>
+          </div>
         </div>
 
-        <button id="play-btn" class="play-btn" type="button">
-          <span class="play-ic"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></span>
+        <button id="play-btn" class="play-btn shine" type="button">
+          <span class="play-ic"><svg viewBox="0 0 24 24" width="28" height="28"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg></span>
           <span class="play-txt">ТОГЛОХ</span>
         </button>
         <p id="start-error" class="error" role="alert"></p>
 
-        <div class="home-cards">
-          <div class="mini-card">
-            <span class="mini-lbl">Миний шилдэг</span>
-            <b id="my-best">—</b>
-          </div>
-          <div class="mini-card">
-            <span class="mini-lbl">Асуулт</span>
-            <b id="stat-total">1000</b>
-          </div>
-          <div class="mini-card">
-            <span class="mini-lbl">Хичээл</span>
-            <b id="stat-cats">11</b>
-          </div>
+        <div class="stats">
+          <div class="stat"><i class="ic shine" style="--c:#22d3ee;--d:.2s">📚</i><b id="stat-total">1000</b><span>Асуултын сан</span></div>
+          <div class="stat"><i class="ic shine" style="--c:#a855f7;--d:.6s">🎯</i><b id="stat-cats">11</b><span>Хичээл</span></div>
+          <div class="stat"><i class="ic shine" style="--c:#fbbf24;--d:1s">⭐</i><b id="my-best">—</b><span>Миний шилдэг</span></div>
         </div>
 
-        <div class="card top3-card">
-          <div class="row-between">
-            <h2>🏆 Шилдэг 3</h2>
-            <button class="link-btn" data-go="leaderboard">Топ 100 →</button>
-          </div>
-          <div id="home-top3" class="top3"></div>
+        <div class="cats">
+          <div class="cats-head"><h2>Асуултын төрлүүд</h2><span id="cats-count">11 төрөл · 1000 асуулт</span></div>
+          <div class="marquee"><div class="track" id="cat-row1"></div></div>
+          <div class="marquee rev"><div class="track" id="cat-row2"></div></div>
         </div>
 
-        <div class="card">
-          <h2>📚 Асуултын төрлүүд</h2>
-          <div id="cat-tags" class="cat-tags"></div>
-        </div>
+        <button class="leader-strip" data-go="leaderboard" id="leader-strip">
+          <i class="ic shine" style="--c:#fbbf24">🏆</i>
+          <span class="ls-txt" id="leader-txt">Топ 100 ранк</span>
+          <span class="ls-go">Топ 100 →</span>
+        </button>
       </div>
     </section>
 
     <!-- ═════════ ТОП 100 ═════════ -->
     <section id="leaderboard" class="screen" data-nav="leaderboard">
-      <div class="page">
+      <div class="page lb-page">
         <div class="page-head">
           <h1>🏆 Топ 100</h1>
           <button class="icon-btn" id="lb-refresh" title="Шинэчлэх" aria-label="Шинэчлэх">↻</button>
         </div>
         <div id="class-filter" class="filter"></div>
         <div id="podium" class="podium"></div>
-        <ol id="lb-list" class="lb-list"></ol>
+        <div class="lb-scroll"><ol id="lb-list" class="lb-list"></ol></div>
         <p id="lb-empty" class="muted center" hidden>Одоогоор хэн ч ранкд ороогүй байна. Анхны байрыг эзлээрэй!</p>
       </div>
     </section>
@@ -86,12 +78,12 @@
       <div class="page">
         <div class="page-head"><h1>📖 Дүрэм</h1></div>
         <div class="rule-list">
-          <div class="rule"><i>⏱</i><div><b>Хурдан хариул</b><p>Асуулт бүрт 15 секунд. Хурдан хариулах тусам оноо их (100–1000).</p></div></div>
-          <div class="rule"><i>📈</i><div><b>Дээшээ яв</b><p>5 зөв хариулт тутамд түвшин ахина. Түвшин бүр оноог +10% нэмж, хугацааг 0.5 сек богиносгоно.</p></div></div>
-          <div class="rule"><i>🔥</i><div><b>Дараалал</b><p>Дараалан зөв хариулбал оноо ×1.5 хүртэл өснө.</p></div></div>
-          <div class="rule"><i>💥</i><div><b>Нэг алдаа = төгсгөл</b><p>Буруу хариулах, хугацаа дуусах үед тоглоом дуусна. Дараа нь нэр, ангиа бичээд ранкд орно.</p></div></div>
-          <div class="rule"><i>🔀</i><div><b>Давтагдахгүй</b><p>Асуултууд тоглолт бүрт санамсаргүй холилдоно. Нэг тоглолтод нэг асуулт дахин гарахгүй.</p></div></div>
-          <div class="rule"><i>🚫</i><div><b>Шударга тогло</b><p>Тоглож байхдаа өөр апп, таб руу шилжвэл тоглоом шууд дуусна. Асуултыг хуулах боломжгүй.</p></div></div>
+          <div class="rule"><i class="shine">⏱</i><div><b>Хурдан хариул</b><p>Асуулт бүрт 15 секунд. Хурдан хариулах тусам оноо их (100–1000).</p></div></div>
+          <div class="rule"><i class="shine">📈</i><div><b>Дээшээ яв</b><p>5 зөв хариулт тутамд түвшин ахина. Түвшин бүр оноог +10% нэмж, хугацааг 0.5 сек богиносгоно.</p></div></div>
+          <div class="rule"><i class="shine">🔥</i><div><b>Дараалал</b><p>Дараалан зөв хариулбал оноо ×1.5 хүртэл өснө.</p></div></div>
+          <div class="rule"><i class="shine">💥</i><div><b>Нэг алдаа = төгсгөл</b><p>Буруу хариулах, хугацаа дуусах үед тоглоом дуусна. Дараа нь нэр, ангиа бичээд ранкд орно.</p></div></div>
+          <div class="rule"><i class="shine">🔀</i><div><b>Давтагдахгүй</b><p>Асуултууд тоглолт бүрт санамсаргүй холилдоно. Нэг тоглолтод нэг асуулт дахин гарахгүй.</p></div></div>
+          <div class="rule"><i class="shine">🚫</i><div><b>Шударга тогло</b><p>Тоглож байхдаа өөр апп, таб руу шилжвэл тоглоом шууд дуусна. Асуултыг хуулах боломжгүй.</p></div></div>
         </div>
       </div>
     </section>
@@ -101,14 +93,14 @@
       <div class="game">
         <header class="g-top">
           <button class="icon-btn" id="quit" aria-label="Гарах">✕</button>
-          <div class="lvl" id="lvl"><span>Түвшин</span><b id="lvl-num">1</b></div>
+          <div class="lvl" id="lvl"><span>Түвшин</span><b id="lvl-num" class="shine">1</b></div>
           <div class="g-score"><span>Оноо</span><b id="score">0</b></div>
         </header>
 
         <div class="timebar"><div id="timebar-fill"></div><span id="timer-num">15</span></div>
 
         <div class="g-meta">
-          <span id="cat-pill" class="cat-pill"><i id="cat-icon">📘</i><span id="cat-name">Хичээл</span></span>
+          <span id="cat-pill" class="cat-pill"><i id="cat-icon" class="shine">📘</i><span id="cat-name">Хичээл</span></span>
           <span class="q-no">№ <b id="q-index">1</b></span>
         </div>
 
@@ -135,7 +127,7 @@
       <div class="page result">
         <div class="confetti" id="confetti" aria-hidden="true"></div>
         <p class="res-title">Тоглоом дууслаа</p>
-        <p class="muted" id="res-reason"></p>
+        <p class="muted small" id="res-reason"></p>
         <div class="res-score"><span id="res-score">0</span><small>оноо</small></div>
         <div class="res-stats">
           <div><b id="res-level">1</b><span>Түвшин</span></div>
@@ -171,10 +163,10 @@
 
   <!-- Доод цэс -->
   <nav class="tabbar" id="tabbar">
-    <button data-go="home" class="active"><i>🏠</i><span>Нүүр</span></button>
-    <button data-go="play" class="tab-play"><i>▶</i><span>Тоглох</span></button>
-    <button data-go="leaderboard"><i>🏆</i><span>Топ 100</span></button>
-    <button data-go="rules"><i>📖</i><span>Дүрэм</span></button>
+    <button data-go="home" class="active"><i class="shine">🏠</i><span>Нүүр</span></button>
+    <button data-go="play" class="tab-play"><i class="shine">▶</i><span>Тоглох</span></button>
+    <button data-go="leaderboard"><i class="shine">🏆</i><span>Топ 100</span></button>
+    <button data-go="rules"><i class="shine">📖</i><span>Дүрэм</span></button>
   </nav>
 
   <button id="sound-btn" class="sound-btn" aria-label="Дуу">🔊</button>
